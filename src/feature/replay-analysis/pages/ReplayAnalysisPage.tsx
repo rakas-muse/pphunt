@@ -5,7 +5,6 @@ import {
   Button,
   Container,
   CssBaseline,
-  Divider,
   LinearProgress,
   Link,
   Stack,
@@ -17,6 +16,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router";
 import i18n, { getAppLanguage } from "../../../i18n";
+import { AsciiBackdrop } from "../../../common/ascii/AsciiBackdrop";
 import { AsciiPanel } from "../../../common/ascii/AsciiPanel";
 import { createPPHuntThemeV2 } from "../../player-search/components/pphuntThemeV2";
 import { difficultyLabel } from "../lib/replayApi";
@@ -145,306 +145,385 @@ export const ReplayAnalysisPage = () => {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Container maxWidth="lg">
-        <Box sx={{ py: 4 }}>
-          <Typography variant="h4" component="h1" gutterBottom>
-            {t("replay.title")}
-          </Typography>
-          <Typography
-            variant="body1"
-            color="text.secondary"
-            sx={{ mb: 3, maxWidth: 760 }}
+      <Box sx={{ minHeight: "100svh", position: "relative" }}>
+        <AsciiBackdrop />
+        <Container
+          maxWidth={false}
+          sx={{
+            position: "relative",
+            zIndex: 1,
+            maxWidth: 1720,
+            mx: "auto",
+            px: { xs: 2, sm: 3, lg: 4 },
+            py: { xs: 3, lg: 4 },
+          }}
+        >
+          <Stack
+            direction={{ xs: "column", md: "row" }}
+            spacing={2}
+            sx={{
+              justifyContent: "space-between",
+              alignItems: { md: "flex-end" },
+              mb: 1.5,
+            }}
           >
-            {t("replay.description")}
-          </Typography>
+            <Box>
+              <Typography
+                variant="h3"
+                component="h1"
+                sx={{
+                  fontWeight: 700,
+                  letterSpacing: "0.01em",
+                  fontSize: { xs: "1.75rem", md: "2.5rem" },
+                  lineHeight: 1.15,
+                }}
+              >
+                {t("replay.title")}
+              </Typography>
+              <Typography
+                variant="body1"
+                color="text.secondary"
+                sx={{ mt: 1, maxWidth: 900 }}
+              >
+                {t("replay.description")}
+              </Typography>
+            </Box>
+            <Link
+              component={RouterLink}
+              to="/"
+              underline="hover"
+              color="text.secondary"
+              variant="body2"
+              sx={{ whiteSpace: "nowrap", pb: { md: 0.5 } }}
+            >
+              {t("replay.backToTop")}
+            </Link>
+          </Stack>
+          <Stack direction="row" aria-hidden="true" sx={{ mb: 3 }}>
+            <Box sx={{ width: 72, height: 3, bgcolor: "primary.main" }} />
+            <Box
+              sx={{
+                flex: 1,
+                height: 3,
+                borderBottom: (muiTheme) =>
+                  `1px solid ${muiTheme.palette.divider}`,
+              }}
+            />
+          </Stack>
 
-          <AsciiPanel sx={{ maxWidth: 760, mb: 4 }}>
-            <Stack spacing={3}>
-              <Box>
-                <PlayerPicker
-                  heading={t("replay.form.playerAHeading")}
-                  placeholder={t("replay.form.playerAPlaceholder")}
-                  ariaLabel={t("replay.form.playerALabel")}
-                  player={playerA}
-                  onSelect={selectPlayerAManually}
-                  autoFocus
-                />
-                {restoreErrorA ? (
-                  <Alert severity="warning" sx={{ mt: 1 }}>
-                    {t(
-                      restoreErrorA === "fallback"
-                        ? "replay.form.restoreFailedAFallback"
-                        : "replay.form.restoreFailedA",
-                    )}
-                  </Alert>
-                ) : null}
-                <Box data-testid="score-status-a" sx={{ mt: 0.75 }}>
-                  {scoreStatusText(currentCheckA, retryScoreA)}
-                </Box>
+          {/*
+            ワイド画面では入力ステップを2カラムに展開する:
+            左列に ①A・②hash・③難易度、右列に ④B（候補リスト）と
+            ⑤開始を置く。DOM順は①〜⑤のままで、配置だけ grid-area で変える
+            （モバイルでは1カラムで①〜⑤の順に積む）。
+          */}
+          <Box
+            sx={{
+              display: "grid",
+              gap: { xs: 2.5, lg: 3 },
+              gridTemplateColumns: {
+                xs: "minmax(0, 1fr)",
+                lg: "minmax(0, 1fr) minmax(0, 1fr)",
+              },
+              gridTemplateAreas: {
+                xs: '"a" "hash" "diff" "b" "start"',
+                lg: '"a b" "hash b" "diff start"',
+              },
+              gridTemplateRows: { lg: "auto auto 1fr" },
+              alignItems: "stretch",
+              mb: 3,
+            }}
+          >
+            <AsciiPanel sx={{ gridArea: "a" }}>
+              <PlayerPicker
+                heading={t("replay.form.playerAHeading")}
+                placeholder={t("replay.form.playerAPlaceholder")}
+                ariaLabel={t("replay.form.playerALabel")}
+                player={playerA}
+                onSelect={selectPlayerAManually}
+                autoFocus
+              />
+              {restoreErrorA ? (
+                <Alert severity="warning" sx={{ mt: 1 }}>
+                  {t(
+                    restoreErrorA === "fallback"
+                      ? "replay.form.restoreFailedAFallback"
+                      : "replay.form.restoreFailedA",
+                  )}
+                </Alert>
+              ) : null}
+              <Box data-testid="score-status-a" sx={{ mt: 0.75 }}>
+                {scoreStatusText(currentCheckA, retryScoreA)}
               </Box>
+            </AsciiPanel>
 
-              <Divider />
-
-              <Box>
-                <Typography variant="subtitle1" component="h2" sx={{ mb: 1 }}>
-                  {t("replay.form.hashHeading")}
+            <AsciiPanel sx={{ gridArea: "hash" }}>
+              <Typography variant="subtitle1" component="h2" sx={{ mb: 1 }}>
+                {t("replay.form.hashHeading")}
+              </Typography>
+              <TextField
+                fullWidth
+                size="small"
+                value={hashInput}
+                onChange={(event) =>
+                  changeHashInputManually(event.target.value)
+                }
+                placeholder={t("replay.form.hashPlaceholder")}
+                label={t("replay.form.hashLabel")}
+                error={hashInvalid}
+                helperText={
+                  hashInvalid ? t("replay.form.hashInvalid") : undefined
+                }
+                slotProps={{
+                  htmlInput: { "aria-label": t("replay.form.hashLabel") },
+                }}
+              />
+              {hashResolving ? (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ mt: 1 }}
+                >
+                  {t("replay.form.hashResolving")}
                 </Typography>
-                <TextField
-                  fullWidth
-                  size="small"
-                  value={hashInput}
-                  onChange={(event) =>
-                    changeHashInputManually(event.target.value)
+              ) : null}
+              {hashResolveFailed ? (
+                <Alert
+                  severity="error"
+                  sx={{ mt: 1.5 }}
+                  action={
+                    <Button
+                      color="inherit"
+                      size="small"
+                      onClick={retryHashResolution}
+                    >
+                      {t("replay.form.retry")}
+                    </Button>
                   }
-                  placeholder={t("replay.form.hashPlaceholder")}
-                  label={t("replay.form.hashLabel")}
-                  error={hashInvalid}
-                  helperText={
-                    hashInvalid ? t("replay.form.hashInvalid") : undefined
-                  }
-                  slotProps={{
-                    htmlInput: { "aria-label": t("replay.form.hashLabel") },
-                  }}
-                />
-                {hashResolving ? (
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ mt: 1 }}
-                  >
-                    {t("replay.form.hashResolving")}
-                  </Typography>
-                ) : null}
-                {hashResolveFailed ? (
-                  <Alert
-                    severity="error"
-                    sx={{ mt: 1.5 }}
-                    action={
-                      <Button
-                        color="inherit"
-                        size="small"
-                        onClick={retryHashResolution}
-                      >
-                        {t("replay.form.retry")}
-                      </Button>
-                    }
-                  >
-                    {t("replay.form.hashResolveFailed")}
-                  </Alert>
-                ) : null}
-                {mapStatus === "loading" ? (
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ mt: 1 }}
-                  >
-                    {t("replay.form.mapLoading")}
-                  </Typography>
-                ) : null}
-                {mapStatus === "notFound" ? (
-                  <Alert severity="warning" sx={{ mt: 1.5 }}>
-                    {t("replay.form.mapNotFound")}
-                  </Alert>
-                ) : null}
-                {mapStatus === "failed" ? (
-                  <Alert
-                    severity="error"
-                    sx={{ mt: 1.5 }}
-                    action={
-                      <Button
-                        color="inherit"
-                        size="small"
-                        onClick={retryMap}
-                      >
-                        {t("replay.form.retry")}
-                      </Button>
-                    }
-                  >
-                    {t("replay.form.mapFailed")}
-                  </Alert>
-                ) : null}
-                {mapInfo && mapStatus === "ready" ? (
-                  <Stack
-                    direction="row"
-                    spacing={1.5}
-                    sx={{ alignItems: "center", mt: 1.5 }}
-                  >
-                    {mapInfo.coverURL ? (
-                      <Box
-                        component="img"
-                        src={mapInfo.coverURL}
-                        alt=""
-                        sx={{ width: 52, height: 52, objectFit: "cover" }}
-                      />
-                    ) : null}
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="body1" sx={{ fontWeight: 700 }}>
-                        {mapInfo.songName || mapInfo.name}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {[mapInfo.songAuthorName, mapInfo.levelAuthorName]
-                          .filter(Boolean)
-                          .join(" / ")}
-                        {mapInfo.bpm ? ` · BPM ${mapInfo.bpm}` : ""}
-                      </Typography>
-                    </Box>
-                  </Stack>
-                ) : null}
-                {hash && mapStatus === "ready" ? (
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ display: "block", mt: 0.75, wordBreak: "break-all" }}
-                  >
-                    {hash}
-                  </Typography>
-                ) : null}
-              </Box>
-
-              <Divider />
-
-              <Box>
-                <Typography variant="subtitle1" component="h2" sx={{ mb: 1 }}>
-                  {t("replay.form.difficultyHeading")}
+                >
+                  {t("replay.form.hashResolveFailed")}
+                </Alert>
+              ) : null}
+              {mapStatus === "loading" ? (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ mt: 1 }}
+                >
+                  {t("replay.form.mapLoading")}
                 </Typography>
-                {modes.length > 1 ? (
-                  <Stack
-                    direction="row"
-                    spacing={1}
-                    sx={{ flexWrap: "wrap", gap: 1, mb: 1.5 }}
-                    role="group"
-                    aria-label={t("replay.form.modeLabel")}
-                  >
-                    {modes.map((candidate) => (
-                      <Button
-                        key={candidate}
-                        size="small"
-                        variant={mode === candidate ? "contained" : "outlined"}
-                        aria-pressed={mode === candidate}
-                        onClick={() => selectMode(candidate)}
-                      >
-                        {candidate}
-                      </Button>
-                    ))}
-                  </Stack>
-                ) : null}
+              ) : null}
+              {mapStatus === "notFound" ? (
+                <Alert severity="warning" sx={{ mt: 1.5 }}>
+                  {t("replay.form.mapNotFound")}
+                </Alert>
+              ) : null}
+              {mapStatus === "failed" ? (
+                <Alert
+                  severity="error"
+                  sx={{ mt: 1.5 }}
+                  action={
+                    <Button
+                      color="inherit"
+                      size="small"
+                      onClick={retryMap}
+                    >
+                      {t("replay.form.retry")}
+                    </Button>
+                  }
+                >
+                  {t("replay.form.mapFailed")}
+                </Alert>
+              ) : null}
+              {mapInfo && mapStatus === "ready" ? (
+                <Stack
+                  direction="row"
+                  spacing={1.5}
+                  sx={{ alignItems: "center", mt: 1.5 }}
+                >
+                  {mapInfo.coverURL ? (
+                    <Box
+                      component="img"
+                      src={mapInfo.coverURL}
+                      alt=""
+                      sx={{
+                        width: 64,
+                        height: 64,
+                        objectFit: "cover",
+                        border: (muiTheme) =>
+                          `1px solid ${muiTheme.palette.divider}`,
+                      }}
+                    />
+                  ) : null}
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant="body1" sx={{ fontWeight: 700 }}>
+                      {mapInfo.songName || mapInfo.name}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {[mapInfo.songAuthorName, mapInfo.levelAuthorName]
+                        .filter(Boolean)
+                        .join(" / ")}
+                      {mapInfo.bpm ? ` · BPM ${mapInfo.bpm}` : ""}
+                    </Typography>
+                  </Box>
+                </Stack>
+              ) : null}
+              {hash && mapStatus === "ready" ? (
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: "block", mt: 0.75, wordBreak: "break-all" }}
+                >
+                  {hash}
+                </Typography>
+              ) : null}
+            </AsciiPanel>
+
+            <AsciiPanel sx={{ gridArea: "diff" }}>
+              <Typography variant="subtitle1" component="h2" sx={{ mb: 1 }}>
+                {t("replay.form.difficultyHeading")}
+              </Typography>
+              {modes.length > 1 ? (
                 <Stack
                   direction="row"
                   spacing={1}
-                  sx={{ flexWrap: "wrap", gap: 1 }}
+                  sx={{ flexWrap: "wrap", gap: 1, mb: 1.5 }}
                   role="group"
-                  aria-label={t("replay.form.difficultyLabel")}
+                  aria-label={t("replay.form.modeLabel")}
                 >
-                  {difficultiesInMode.map((option) => (
+                  {modes.map((candidate) => (
                     <Button
-                      key={option.id}
+                      key={candidate}
                       size="small"
-                      variant={
-                        difficulty === option.difficulty
-                          ? "contained"
-                          : "outlined"
-                      }
-                      aria-pressed={difficulty === option.difficulty}
-                      onClick={() => selectDifficulty(option.difficulty)}
+                      variant={mode === candidate ? "contained" : "outlined"}
+                      aria-pressed={mode === candidate}
+                      onClick={() => selectMode(candidate)}
                     >
-                      {difficultyLabel(option.difficulty)}
+                      {candidate}
                     </Button>
                   ))}
                 </Stack>
-                {currentCheckA.status === "noScore" ? (
-                  <Alert severity="info" sx={{ mt: 1.5 }}>
-                    {t("replay.form.difficultyNoScoreHint")}
-                  </Alert>
-                ) : null}
-              </Box>
-
-              <Divider />
-
-              <Box>
-                <PlayerPicker
-                  heading={t("replay.form.playerBHeading")}
-                  placeholder={t("replay.form.playerBPlaceholder")}
-                  ariaLabel={t("replay.form.playerBLabel")}
-                  player={playerB}
-                  onSelect={selectPlayerBManually}
-                />
-                {restoreErrorB ? (
-                  <Alert severity="warning" sx={{ mt: 1 }}>
-                    {t("replay.form.restoreFailedB")}
-                  </Alert>
-                ) : null}
-                {isSamePlayer ? (
-                  <Alert severity="warning" sx={{ mt: 1 }}>
-                    {t("replay.form.samePlayer")}
-                  </Alert>
-                ) : null}
-                <Box data-testid="score-status-b" sx={{ mt: 0.75, mb: 2 }}>
-                  {scoreStatusText(currentCheckB, retryScoreB)}
-                </Box>
-                {hash && mode && difficulty !== null ? (
-                  <LeaderboardCandidates
-                    entries={leaderboardEntries}
-                    isLoading={leaderboardStatus === "loading"}
-                    hasError={leaderboardStatus === "failed"}
-                    countries={countries}
-                    scope={scope}
-                    onScopeChange={changeScope}
-                    selectedPlayerId={playerB?.id ?? null}
-                    onSelect={(entry) =>
-                      selectPlayerBManually(entry.player)
+              ) : null}
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{ flexWrap: "wrap", gap: 1 }}
+                role="group"
+                aria-label={t("replay.form.difficultyLabel")}
+              >
+                {difficultiesInMode.map((option) => (
+                  <Button
+                    key={option.id}
+                    size="small"
+                    variant={
+                      difficulty === option.difficulty
+                        ? "contained"
+                        : "outlined"
                     }
-                    playerAId={playerA?.id ?? null}
-                    onRetry={retryLeaderboard}
-                  />
-                ) : null}
+                    aria-pressed={difficulty === option.difficulty}
+                    onClick={() => selectDifficulty(option.difficulty)}
+                  >
+                    {difficultyLabel(option.difficulty)}
+                  </Button>
+                ))}
+              </Stack>
+              {currentCheckA.status === "noScore" ? (
+                <Alert severity="info" sx={{ mt: 1.5 }}>
+                  {t("replay.form.difficultyNoScoreHint")}
+                </Alert>
+              ) : null}
+            </AsciiPanel>
+
+            <AsciiPanel sx={{ gridArea: "b" }}>
+              <PlayerPicker
+                heading={t("replay.form.playerBHeading")}
+                placeholder={t("replay.form.playerBPlaceholder")}
+                ariaLabel={t("replay.form.playerBLabel")}
+                player={playerB}
+                onSelect={selectPlayerBManually}
+              />
+              {restoreErrorB ? (
+                <Alert severity="warning" sx={{ mt: 1 }}>
+                  {t("replay.form.restoreFailedB")}
+                </Alert>
+              ) : null}
+              {isSamePlayer ? (
+                <Alert severity="warning" sx={{ mt: 1 }}>
+                  {t("replay.form.samePlayer")}
+                </Alert>
+              ) : null}
+              <Box data-testid="score-status-b" sx={{ mt: 0.75, mb: 2 }}>
+                {scoreStatusText(currentCheckB, retryScoreB)}
               </Box>
+              {hash && mode && difficulty !== null ? (
+                <LeaderboardCandidates
+                  entries={leaderboardEntries}
+                  isLoading={leaderboardStatus === "loading"}
+                  hasError={leaderboardStatus === "failed"}
+                  countries={countries}
+                  scope={scope}
+                  onScopeChange={changeScope}
+                  selectedPlayerId={playerB?.id ?? null}
+                  onSelect={(entry) =>
+                    selectPlayerBManually(entry.player)
+                  }
+                  playerAId={playerA?.id ?? null}
+                  onRetry={retryLeaderboard}
+                />
+              ) : null}
+            </AsciiPanel>
 
-              <Divider />
-
-              <Box>
-                <Button
-                  variant="contained"
-                  size="large"
-                  disabled={!canStart}
-                  onClick={() => void runAnalysis()}
+            <AsciiPanel
+              sx={{
+              gridArea: "start",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              }}
+            >
+              <Button
+                variant="contained"
+                size="large"
+                fullWidth
+                disabled={!canStart}
+                onClick={() => void runAnalysis()}
+              >
+                {analyzing
+                  ? t("replay.form.analyzing")
+                  : t("replay.form.start")}
+              </Button>
+              {startHint && !analyzing ? (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ mt: 1 }}
                 >
-                  {analyzing
-                    ? t("replay.form.analyzing")
-                    : t("replay.form.start")}
-                </Button>
-                {startHint && !analyzing ? (
+                  {startHint}
+                </Typography>
+              ) : null}
+              {analyzing ? (
+                <Box sx={{ mt: 2 }}>
+                  <LinearProgress />
                   <Typography
                     variant="body2"
                     color="text.secondary"
                     sx={{ mt: 1 }}
                   >
-                    {startHint}
+                    {analysisProgress}
                   </Typography>
-                ) : null}
-                {analyzing ? (
-                  <Box sx={{ mt: 2 }}>
-                    <LinearProgress />
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ mt: 1 }}
-                    >
-                      {analysisProgress}
-                    </Typography>
-                  </Box>
-                ) : null}
-                {analysisError ? (
-                  <Alert severity="error" sx={{ mt: 2 }}>
-                    {analysisError}
-                  </Alert>
-                ) : null}
-              </Box>
-            </Stack>
-          </AsciiPanel>
+                </Box>
+              ) : null}
+              {analysisError ? (
+                <Alert severity="error" sx={{ mt: 2 }}>
+                  {analysisError}
+                </Alert>
+              ) : null}
+            </AsciiPanel>
+          </Box>
 
           {visibleResult ? (
             <Box ref={resultRef}>
-              <AsciiPanel sx={{ mb: 4 }}>
+              <AsciiPanel sx={{ mb: 3 }}>
                 <ComparisonView
                   key={visibleResult.key}
                   replayA={visibleResult.replayA}
@@ -457,18 +536,8 @@ export const ReplayAnalysisPage = () => {
               </AsciiPanel>
             </Box>
           ) : null}
-
-          <Link
-            component={RouterLink}
-            to="/"
-            underline="hover"
-            color="text.secondary"
-            variant="body2"
-          >
-            {t("replay.backToTop")}
-          </Link>
-        </Box>
-      </Container>
+        </Container>
+      </Box>
     </ThemeProvider>
   );
 };
