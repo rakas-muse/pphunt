@@ -337,6 +337,10 @@ interface MockReplayOptions {
   difficultiesStatus?: number;
   /** 難易度取得の初回だけ 400 で失敗させ、再試行で成功させる。 */
   difficultiesFailFirst?: boolean;
+  /** SoloStandard が無い譜面（SoloLawless のみ）にする。 */
+  onlyLawless?: boolean;
+  /** 難易度一覧を空配列で返す。 */
+  emptyDifficulties?: boolean;
 }
 
 const mockReplayApis = async (page: Page, options: MockReplayOptions = {}) => {
@@ -480,7 +484,13 @@ const mockReplayApis = async (page: Page, options: MockReplayOptions = {}) => {
         { id: 12, difficulty: 9, gameMode: "SoloStandard", rawDifficulty: "_ExpertPlus_SoloStandard" },
         { id: 13, difficulty: 9, gameMode: "SoloLawless", rawDifficulty: "_ExpertPlus_SoloLawless" },
       ];
-      return fulfillJson(difficulties);
+      return fulfillJson(
+        options.emptyDifficulties
+          ? []
+          : options.onlyLawless
+            ? difficulties.filter((d) => d.gameMode !== "SoloStandard")
+            : difficulties,
+      );
     }
     // リーダーボード上位者
     const leaderboardMatch = path.match(
@@ -604,9 +614,14 @@ test.describe("PPHunt Replay Analysis 入力フローと解析表示", () => {
     await expect(
       page.getByRole("button", { name: "Expert+", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
+    // 特性切替UIは廃止し SoloStandard 前提（仕様変更）。
+    // SoloLawless の難易度があっても切替ボタンは出ない
     await expect(
       page.getByRole("button", { name: "SoloStandard" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "SoloLawless" }),
+    ).toHaveCount(0);
 
     // A のリプレイ有無が開始前に分かる
     await expect(page.getByTestId("score-status-a")).toContainText(
@@ -632,6 +647,9 @@ test.describe("PPHunt Replay Analysis 入力フローと解析表示", () => {
     await page
       .getByRole("button", { name: "Mira Player をプレイヤーBに選ぶ" })
       .click();
+    await expect(
+      page.getByRole("button", { name: "Mira Player をプレイヤーBに選ぶ" }),
+    ).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("score-status-b")).toContainText(
       "リプレイあり（97.25% / #3）",
     );
@@ -1013,5 +1031,83 @@ test.describe("PPHunt Replay Analysis 入力フローと解析表示", () => {
       page.getByRole("button", { name: "全体" }),
     ).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText("Global Star")).toBeVisible();
+  });
+
+  test("SoloStandardが無い譜面は選択不可と表示され難易度を選べない", async ({
+    page,
+  }) => {
+    await mockReplayApis(page, { onlyLawless: true });
+    await page.goto("/replay");
+    await page.getByLabel("譜面ハッシュ").fill(MAP_HASH);
+    await expect(page.getByText("Test Song")).toBeVisible();
+    await expect(
+      page.getByText(/SoloStandard が無いため/),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Expert+", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "解析開始" }),
+    ).toBeDisabled();
+  });
+
+  test("警告が4件重なっても1280x800で比較ビューがパネル外へ溢れない", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockReplayApis(page);
+    await page.goto(
+      `/replay?a=player-a&b=player-b&hash=${MAP_HASH}&diff=9&mode=SoloStandard`,
+    );
+    const startButton = page.getByRole("button", { name: "解析開始" });
+    await expect(startButton).toBeEnabled();
+    await startButton.click();
+    const comparison = page.getByTestId("comparison-view");
+    await expect(comparison).toBeVisible();
+    // 実データでは最大4件の警告が重なり得る。既存の警告（モディファイア
+    // 相違）を複製して4件状態を再現し、溢れを検証する
+    const result = await comparison.evaluate((el) => {
+      const alerts = el.querySelectorAll(".MuiAlert-root");
+      const first = alerts[0];
+      for (let i = alerts.length; i < 4 && first; i += 1) {
+        first.parentElement?.insertBefore(
+          first.cloneNode(true),
+          first.nextSibling,
+        );
+      }
+      const rect = el.getBoundingClientRect();
+      const canvas = el.querySelector('[data-testid="saber-canvas"]');
+      const reset = Array.from(el.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("区間を全体に戻す"),
+      );
+      return {
+        alertCount: el.querySelectorAll(".MuiAlert-root").length,
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        viewBottom: rect.bottom,
+        canvasBottom: canvas?.getBoundingClientRect().bottom ?? Infinity,
+        resetBottom: reset?.getBoundingClientRect().bottom ?? Infinity,
+      };
+    });
+    expect(result.alertCount).toBe(4);
+    expect(result.scrollHeight).toBeLessThanOrEqual(result.clientHeight + 1);
+    expect(result.canvasBottom).toBeLessThanOrEqual(result.viewBottom + 1);
+    expect(result.resetBottom).toBeLessThanOrEqual(result.viewBottom + 1);
+  });
+
+  test("難易度一覧が空配列でも選択不可と表示され難易度を選べない", async ({
+    page,
+  }) => {
+    await mockReplayApis(page, { emptyDifficulties: true });
+    await page.goto("/replay");
+    await page.getByLabel("譜面ハッシュ").fill(MAP_HASH);
+    await expect(page.getByText("Test Song")).toBeVisible();
+    await expect(page.getByText(/SoloStandard が無いため/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Expert+", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "解析開始" }),
+    ).toBeDisabled();
   });
 });
