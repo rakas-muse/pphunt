@@ -609,8 +609,11 @@ export const SaberCanvas = ({
       ref={containerRef}
       sx={{
         width: "100%",
-        aspectRatio: "4 / 3",
-        maxHeight: 520,
+        // モバイルは 4:3、ワイド画面ではビューポート高に合わせて
+        // ステージを大きく取る（横長レターボックス化の防止）
+        aspectRatio: { xs: "4 / 3", lg: "auto" },
+        height: { lg: "min(66vh, 700px)" },
+        maxHeight: { xs: 520, lg: "none" },
         border: `1px solid ${theme.palette.divider}`,
         bgcolor: "background.paper",
       }}
