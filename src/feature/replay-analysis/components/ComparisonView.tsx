@@ -197,28 +197,61 @@ export const ComparisonView = ({
     />
   );
 
+  const scoreboardSide = (
+    label: string,
+    player: ReplayPlayer,
+    score: PlayerScoreInfo,
+    align: "left" | "right",
+  ) => (
+    <Box sx={{ textAlign: align, minWidth: 0 }}>
+      <Typography
+        variant="h6"
+        component="p"
+        sx={{
+          fontWeight: 700,
+          lineHeight: 1.3,
+          overflowWrap: "anywhere",
+        }}
+      >
+        {label}: {player.name}
+      </Typography>
+      <Typography
+        variant="body2"
+        color="text.secondary"
+        sx={{ fontVariantNumeric: "tabular-nums" }}
+      >
+        {(score.accuracy * 100).toFixed(2)}% / #{score.rank}
+        {score.mods.length > 0 ? ` / ${score.mods.join(" ")}` : ""}
+      </Typography>
+    </Box>
+  );
+
   return (
     <Box data-testid="comparison-view">
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        spacing={1}
-        sx={{ justifyContent: "space-between", mb: 1.5, flexWrap: "wrap" }}
+      {/* スコアボード: A（左） vs B（右）を対向させて見比べる */}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
+          alignItems: "center",
+          gap: { xs: 1.5, sm: 3 },
+          pb: 2,
+          mb: 2,
+          borderBottom: (muiTheme) =>
+            `1px solid ${muiTheme.palette.divider}`,
+        }}
       >
-        <Typography variant="body1">
-          <strong>A: {playerA.name}</strong>{" "}
-          <Typography component="span" variant="body2" color="text.secondary">
-            {(scoreA.accuracy * 100).toFixed(2)}% / #{scoreA.rank}
-            {scoreA.mods.length > 0 ? ` / ${scoreA.mods.join(" ")}` : ""}
-          </Typography>
+        {scoreboardSide("A", playerA, scoreA, "left")}
+        <Typography
+          aria-hidden="true"
+          variant="body2"
+          color="text.disabled"
+          sx={{ fontWeight: 700, letterSpacing: "0.2em" }}
+        >
+          VS
         </Typography>
-        <Typography variant="body1">
-          <strong>B: {playerB.name}</strong>{" "}
-          <Typography component="span" variant="body2" color="text.secondary">
-            {(scoreB.accuracy * 100).toFixed(2)}% / #{scoreB.rank}
-            {scoreB.mods.length > 0 ? ` / ${scoreB.mods.join(" ")}` : ""}
-          </Typography>
-        </Typography>
-      </Stack>
+        {scoreboardSide("B", playerB, scoreB, "right")}
+      </Box>
 
       {warnings.map((warning) => (
         <Alert key={warning} severity="warning" sx={{ mb: 1.5 }}>
@@ -226,6 +259,23 @@ export const ComparisonView = ({
         </Alert>
       ))}
 
+      {/*
+        ワイド画面ではステージ（Canvas・シークバー・操作）と指標パネルを
+        横並びにし、指標は sticky で追随させる。モバイルでは縦積み。
+      */}
+      <Box
+        sx={{
+          display: "grid",
+          gap: { xs: 3, lg: 3.5 },
+          gridTemplateColumns: {
+            xs: "minmax(0, 1fr)",
+            lg: "minmax(0, 1fr) 520px",
+            xl: "minmax(0, 1fr) 580px",
+          },
+          alignItems: "start",
+        }}
+      >
+        <Box sx={{ minWidth: 0 }}>
       <Stack
         direction="row"
         spacing={1.5}
@@ -323,39 +373,66 @@ export const ComparisonView = ({
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
           {t("replay.compare.pivotTitle")}
         </Typography>
-        <Stack
-          direction="row"
-          spacing={2}
-          sx={{ flexWrap: "wrap", gap: 0.5, mt: 0.5 }}
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "minmax(0, 1fr)",
+              sm: "minmax(0, 1fr) minmax(0, 1fr)",
+            },
+            gap: 1,
+            mt: 1,
+          }}
         >
           {(["A", "B"] as const).flatMap((player) =>
             (["left", "right"] as const).map((hand) => {
               const pivot = pivots[player][hand];
               const handPosition = handPositions[player][hand];
               return (
-                <Typography
+                <Box
                   key={`${player}-${hand}`}
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ fontVariantNumeric: "tabular-nums" }}
+                  sx={{
+                    border: (muiTheme) =>
+                      `1px solid ${muiTheme.palette.divider}`,
+                    borderLeft: `3px solid ${
+                      hand === "left" ? colors.left : colors.right
+                    }`,
+                    px: 1.5,
+                    py: 1,
+                    opacity: player === "A" ? 1 : 0.75,
+                  }}
                 >
-                  {player}
-                  {hand === "left"
-                    ? t("replay.compare.legendLeft")
-                    : t("replay.compare.legendRight")}{" "}
-                  {t("replay.compare.pivotLabel")}{" "}
-                  {pivot
-                    ? formatHeadRelativeCoords(pivot)
-                    : t("replay.compare.pivotNone")}{" "}
-                  / {t("replay.compare.handLabel")}{" "}
-                  {handPosition
-                    ? formatHeadRelativeCoords(handPosition)
-                    : t("replay.compare.pivotNone")}
-                </Typography>
+                  <Typography
+                    variant="caption"
+                    sx={{ fontWeight: 700, display: "block" }}
+                  >
+                    {player}
+                    {hand === "left"
+                      ? t("replay.compare.legendLeft")
+                      : t("replay.compare.legendRight")}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{
+                      fontVariantNumeric: "tabular-nums",
+                      display: "block",
+                    }}
+                  >
+                    {t("replay.compare.pivotLabel")}{" "}
+                    {pivot
+                      ? formatHeadRelativeCoords(pivot)
+                      : t("replay.compare.pivotNone")}{" "}
+                    / {t("replay.compare.handLabel")}{" "}
+                    {handPosition
+                      ? formatHeadRelativeCoords(handPosition)
+                      : t("replay.compare.pivotNone")}
+                  </Typography>
+                </Box>
               );
             }),
           )}
-        </Stack>
+        </Box>
         <Typography
           variant="caption"
           color="text.secondary"
@@ -446,19 +523,34 @@ export const ComparisonView = ({
         </Button>
       </Stack>
 
-      <Box sx={{ mt: 4 }}>
-        <Typography variant="h6" component="h2" sx={{ mb: 1 }}>
-          {t("replay.metrics.heading")}
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          {t("replay.metrics.note")}
-        </Typography>
-        <MetricsPanel
-          metricsA={metrics.a}
-          metricsB={metrics.b}
-          nameA={playerA.name}
-          nameB={playerB.name}
-        />
+        </Box>
+
+        <Box
+          component="aside"
+          sx={{
+            minWidth: 0,
+            border: (muiTheme) => `1px solid ${muiTheme.palette.divider}`,
+            px: { xs: 1.5, sm: 2.5 },
+            py: 2.5,
+            position: { lg: "sticky" },
+            top: { lg: 16 },
+            maxHeight: { lg: "calc(100vh - 32px)" },
+            overflowY: { lg: "auto" },
+          }}
+        >
+          <Typography variant="h6" component="h2" sx={{ mb: 1 }}>
+            {t("replay.metrics.heading")}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            {t("replay.metrics.note")}
+          </Typography>
+          <MetricsPanel
+            metricsA={metrics.a}
+            metricsB={metrics.b}
+            nameA={playerA.name}
+            nameB={playerB.name}
+          />
+        </Box>
       </Box>
     </Box>
   );

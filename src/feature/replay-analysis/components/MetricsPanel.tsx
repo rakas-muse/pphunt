@@ -401,7 +401,7 @@ export const MetricsPanel = memo(function MetricsPanel({
               </Typography>
             ) : null}
             <Box sx={{ overflowX: "auto" }}>
-            <Table size="small" aria-label={section.title} sx={{ minWidth: 480 }}>
+            <Table size="small" aria-label={section.title} sx={{ minWidth: 440 }}>
               <TableHead>
                 <TableRow>
                   <TableCell>{t("replay.metrics.metric")}</TableCell>
@@ -464,7 +464,7 @@ export const MetricsPanel = memo(function MetricsPanel({
         <Table
           size="small"
           aria-label={t("replay.metrics.positionSection")}
-          sx={{ minWidth: 480 }}
+          sx={{ minWidth: 440 }}
         >
           <TableBody>
             {[2, 1, 0].map((lineLayer) => (
