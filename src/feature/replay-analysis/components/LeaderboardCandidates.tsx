@@ -79,19 +79,53 @@ export const LeaderboardCandidates = ({
       variant={scope === value ? "filled" : "outlined"}
       color={scope === value ? "primary" : "default"}
       onClick={() => onScopeChange(value)}
-      sx={{ cursor: "pointer" }}
+      sx={{ cursor: "pointer", flexShrink: 0 }}
     />
   );
 
   return (
     <Box>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-        {t("replay.leaderboard.heading")}
+      <Stack
+        direction="row"
+        spacing={1.5}
+        sx={{ alignItems: "baseline", flexWrap: "wrap", mb: 0.25 }}
+      >
+        <Typography variant="body2" sx={{ fontWeight: 700 }}>
+          {t("replay.leaderboard.heading")}
+        </Typography>
+        {!isLoading && !hasError ? (
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ fontVariantNumeric: "tabular-nums" }}
+          >
+            {t("replay.leaderboard.summary", {
+              scope: scope ?? t("replay.leaderboard.global"),
+              count: entries.length,
+            })}
+          </Typography>
+        ) : null}
+      </Stack>
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{ display: "block", mb: 1 }}
+      >
+        {t("replay.leaderboard.hint")}
       </Typography>
       <Stack
         direction="row"
         spacing={0.75}
-        sx={{ flexWrap: "wrap", gap: 0.75, mb: 1.5 }}
+        sx={{
+          flexWrap: "nowrap",
+          gap: 0.75,
+          mb: 1.5,
+          overflowX: "auto",
+          pb: 0.5,
+          // 国の数が多くてもチップが何段にも折り返して候補リストを
+          // 押し下げないよう、1行横スクロールにする
+          scrollbarWidth: "thin",
+        }}
         role="group"
         aria-label={t("replay.leaderboard.countryFilter")}
       >
@@ -100,7 +134,16 @@ export const LeaderboardCandidates = ({
               `country-${countries[0]}`,
               <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
                 <CountryFlagV2 country={countries[0]} isDark={isDark} />
-                <span>{countries[0]}</span>
+                <span>
+                  {countries[0]}
+                  <Typography
+                    component="span"
+                    variant="caption"
+                    sx={{ ml: 0.75, opacity: 0.75 }}
+                  >
+                    {t("replay.leaderboard.sameCountryAsA")}
+                  </Typography>
+                </span>
               </Stack>,
               countries[0],
               t("replay.leaderboard.countryScope", { country: countries[0] }),
@@ -156,6 +199,43 @@ export const LeaderboardCandidates = ({
             border: `1px solid ${theme.palette.divider}`,
           }}
         >
+          <Stack
+            direction="row"
+            aria-hidden="true"
+            sx={{
+              px: 1.5,
+              py: 0.5,
+              gap: 1.25,
+              alignItems: "center",
+              borderBottom: `1px solid ${theme.palette.divider}`,
+              position: "sticky",
+              top: 0,
+              bgcolor: "background.paper",
+              zIndex: 1,
+            }}
+          >
+            <Typography variant="caption" color="text.secondary" sx={{ minWidth: 44 }}>
+              {t("replay.leaderboard.colRank")}
+            </Typography>
+            {/* 行側の国旗（16px）分のスペーサーで見出し位置を揃える */}
+            <Box aria-hidden="true" sx={{ width: 16, flexShrink: 0 }} />
+            <Typography variant="caption" color="text.secondary" sx={{ flex: 1, minWidth: 0 }}>
+              {t("replay.leaderboard.colPlayer")}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ minWidth: 64, textAlign: "right" }}>
+              {t("replay.leaderboard.colAccuracy")}
+            </Typography>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ minWidth: 64, textAlign: "right", display: { xs: "none", sm: "block" } }}
+            >
+              {t("replay.leaderboard.colPp")}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ minWidth: 92, textAlign: "center" }}>
+              {t("replay.leaderboard.colStatus")}
+            </Typography>
+          </Stack>
           {entries.slice(0, visibleCount).map((entry) => {
             const isSelected = entry.player.id === selectedPlayerId;
             const isSameAsA =
@@ -165,6 +245,7 @@ export const LeaderboardCandidates = ({
               <ButtonBase
                 key={entry.scoreId}
                 disabled={disabled}
+                aria-pressed={isSelected}
                 onClick={() => onSelect(entry)}
                 aria-label={t("replay.leaderboard.selectPlayer", {
                   name: entry.player.name,
@@ -189,7 +270,7 @@ export const LeaderboardCandidates = ({
               >
                 <Typography
                   variant="body2"
-                  sx={{ minWidth: 44, fontWeight: 700 }}
+                  sx={{ minWidth: 44, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}
                 >
                   #{entry.rank}
                 </Typography>
@@ -207,26 +288,46 @@ export const LeaderboardCandidates = ({
                 >
                   {entry.player.name}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography
+                  variant="body2"
+                  sx={{
+                    minWidth: 64,
+                    textAlign: "right",
+                    fontVariantNumeric: "tabular-nums",
+                    fontWeight: 600,
+                  }}
+                >
                   {(entry.accuracy * 100).toFixed(2)}%
                 </Typography>
                 <Typography
                   variant="body2"
                   color="text.secondary"
-                  sx={{ display: { xs: "none", sm: "block" } }}
+                  sx={{
+                    minWidth: 64,
+                    textAlign: "right",
+                    fontVariantNumeric: "tabular-nums",
+                    display: { xs: "none", sm: "block" },
+                  }}
                 >
                   {entry.pp.toFixed(1)}pp
                 </Typography>
                 <Chip
                   size="small"
-                  variant="outlined"
-                  color={entry.hasReplay && !isSameAsA ? "primary" : "default"}
+                  variant={isSelected ? "filled" : "outlined"}
+                  color={
+                    isSelected || (entry.hasReplay && !isSameAsA)
+                      ? "primary"
+                      : "default"
+                  }
+                  sx={{ minWidth: 92, justifyContent: "center" }}
                   label={
-                    isSameAsA
-                      ? t("replay.leaderboard.sameAsA")
-                      : entry.hasReplay
-                        ? t("replay.leaderboard.hasReplay")
-                        : t("replay.leaderboard.noReplay")
+                    isSelected
+                      ? t("replay.leaderboard.selected")
+                      : isSameAsA
+                        ? t("replay.leaderboard.sameAsA")
+                        : entry.hasReplay
+                          ? t("replay.leaderboard.hasReplay")
+                          : t("replay.leaderboard.noReplay")
                   }
                 />
               </ButtonBase>

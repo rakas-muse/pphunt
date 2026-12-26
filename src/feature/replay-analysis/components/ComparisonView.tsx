@@ -227,7 +227,23 @@ export const ComparisonView = ({
   );
 
   return (
-    <Box data-testid="comparison-view">
+    <Box
+      data-testid="comparison-view"
+      sx={{
+        // Canvas はメイン要素: 比較ビュー全体をビューポート高に収め、
+        // スクロールしなくても Canvas 全体＋シークバー＋再生操作が
+        // 見えるようにする（Canvas が残り高さで伸縮する）。
+        // パネル上下余白 40px＋枠線分を差し引く。極端に低い画面では
+        // minHeight で下限を守り、ページスクロールに逃がす
+        display: { lg: "flex" },
+        flexDirection: { lg: "column" },
+        height: { lg: "calc(100svh - 42px)" },
+        minHeight: { lg: 600 },
+        // 警告が重なる等で収まらない場合の最終的な逃げ。
+        // 内容がパネル外へ溢れず、内部スクロールで到達できる
+        overflowY: { lg: "auto" },
+      }}
+    >
       {/* スコアボード: A（左） vs B（右）を対向させて見比べる */}
       <Box
         sx={{
@@ -235,8 +251,8 @@ export const ComparisonView = ({
           gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
           alignItems: "center",
           gap: { xs: 1.5, sm: 3 },
-          pb: 2,
-          mb: 2,
+          pb: 1.25,
+          mb: 1.5,
           borderBottom: (muiTheme) =>
             `1px solid ${muiTheme.palette.divider}`,
         }}
@@ -253,11 +269,30 @@ export const ComparisonView = ({
         {scoreboardSide("B", playerB, scoreB, "right")}
       </Box>
 
-      {warnings.map((warning) => (
-        <Alert key={warning} severity="warning" sx={{ mb: 1.5 }}>
-          {warning}
-        </Alert>
-      ))}
+      {warnings.length > 0 ? (
+        <Box
+          sx={{
+            // 警告は最大4件重なり得る。無制限に積むと 1280×800 で
+            // Canvas＋操作がパネル外へ溢れる（実測108px）ため、
+            // ワイド画面では警告エリア自体を内部スクロールに逃がし、
+            // メイン要素の Canvas の高さを守る
+            maxHeight: { lg: 132 },
+            overflowY: { lg: "auto" },
+            flexShrink: { lg: 0 },
+            mb: 1.5,
+          }}
+        >
+          {warnings.map((warning, index) => (
+            <Alert
+              key={warning}
+              severity="warning"
+              sx={{ mb: index < warnings.length - 1 ? 1.5 : 0 }}
+            >
+              {warning}
+            </Alert>
+          ))}
+        </Box>
+      ) : null}
 
       {/*
         ワイド画面ではステージ（Canvas・シークバー・操作）と指標パネルを
@@ -272,16 +307,25 @@ export const ComparisonView = ({
             lg: "minmax(0, 1fr) 520px",
             xl: "minmax(0, 1fr) 580px",
           },
-          alignItems: "start",
+          alignItems: { xs: "start", lg: "stretch" },
+          flex: { lg: 1 },
+          minHeight: { lg: 0 },
         }}
       >
-        <Box sx={{ minWidth: 0 }}>
+        <Box
+          sx={{
+            minWidth: 0,
+            display: { lg: "flex" },
+            flexDirection: { lg: "column" },
+            minHeight: { lg: 0 },
+          }}
+        >
       <Stack
         direction="row"
         spacing={1.5}
         sx={{ alignItems: "center", flexWrap: "wrap", mb: 0.5, gap: 1 }}
       >
-        <Typography variant="subtitle1" component="h2">
+        <Typography variant="subtitle1" component="h2" sx={{ display: { lg: "none" } }}>
           {view === "front"
             ? t("replay.compare.frontView")
             : t("replay.compare.sideView")}
@@ -324,13 +368,12 @@ export const ComparisonView = ({
             ))}
           </ButtonGroup>
         )}
-      </Stack>
-      <Stack
-        direction="row"
-        spacing={2}
-        sx={{ flexWrap: "wrap", mb: 1 }}
-        aria-label={t("replay.compare.legend")}
-      >
+        <Stack
+          direction="row"
+          spacing={2}
+          sx={{ flexWrap: "wrap", ml: { lg: "auto" } }}
+          aria-label={t("replay.compare.legend")}
+        >
         <Typography variant="body2">
           {swatch(theme.palette.text.primary, 1)}
           {t("replay.compare.legendA")}
@@ -346,7 +389,8 @@ export const ComparisonView = ({
         <Typography variant="body2">
           {swatch(colors.right, 1)}
           {t("replay.compare.legendRight")}
-        </Typography>
+          </Typography>
+        </Stack>
       </Stack>
 
       <SaberCanvas
@@ -364,15 +408,139 @@ export const ComparisonView = ({
             : t("replay.compare.canvasLabelSide")
         }
       />
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{
+          display: "block",
+          mt: 0.5,
+          whiteSpace: { lg: "nowrap" },
+          overflow: { lg: "hidden" },
+          textOverflow: { lg: "ellipsis" },
+        }}
+      >
         {view === "front"
           ? t("replay.compare.laneNote")
           : t("replay.compare.sideNote")}
       </Typography>
-      <Box data-testid="pivot-coords" sx={{ mt: 1 }}>
-        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-          {t("replay.compare.pivotTitle")}
+      <Box sx={{ mt: 1.25 }}>
+        <TimelineSeekbar
+          duration={duration}
+          time={time}
+          range={range}
+          notesA={replayA.notes}
+          notesB={replayB.notes}
+          onSeek={seek}
+          onRangeChange={changeRange}
+          ariaLabel={t("replay.compare.seekbarLabel")}
+        />
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ mt: 0.5, display: { xs: "block", lg: "none" } }}
+        >
+          {t("replay.compare.timelineNote")}
         </Typography>
+      </Box>
+
+      <Stack
+        direction="row"
+        spacing={1.5}
+        sx={{ alignItems: "center", flexWrap: "wrap", mt: 1.5, gap: 1 }}
+      >
+        <Button
+          variant="contained"
+          onClick={togglePlaying}
+        >
+          {playing ? t("replay.compare.pause") : t("replay.compare.play")}
+        </Button>
+        <ButtonGroup
+          variant="outlined"
+          aria-label={t("replay.compare.speed")}
+        >
+          {SPEEDS.map((candidate) => (
+            <Button
+              key={candidate}
+              aria-pressed={speed === candidate}
+              variant={speed === candidate ? "contained" : "outlined"}
+              onClick={() => setSpeed(candidate)}
+            >
+              {candidate}x
+            </Button>
+          ))}
+        </ButtonGroup>
+        <Typography variant="body2" data-testid="playback-time">
+          {formatTime(time)} / {formatTime(duration)}
+        </Typography>
+        <Box sx={{ flexBasis: { xs: "100%", xl: "auto" }, width: { xl: 12 } }} />
+        <Typography variant="body2" data-testid="selected-range">
+          {t("replay.compare.range", {
+            start: formatTime(range.start),
+            end: formatTime(range.end),
+          })}
+        </Typography>
+        <Button
+          size="small"
+          variant="outlined"
+          onClick={markRangeStart}
+        >
+          {t("replay.compare.setRangeStart")}
+        </Button>
+        <Button
+          size="small"
+          variant="outlined"
+          onClick={markRangeEnd}
+        >
+          {t("replay.compare.setRangeEnd")}
+        </Button>
+        <Button
+          size="small"
+          variant="outlined"
+          onClick={resetRange}
+        >
+          {t("replay.compare.resetRange")}
+        </Button>
+      </Stack>
+
+        </Box>
+
+        <Box
+          component="aside"
+          sx={{
+            minWidth: 0,
+            border: (muiTheme) => `1px solid ${muiTheme.palette.divider}`,
+            px: { xs: 1.5, sm: 2.5 },
+            py: 2.5,
+            // 比較ビュー自体がビューポート高に収まるため、指標は
+            // その高さいっぱいで内部スクロールする
+            maxHeight: { lg: "100%" },
+            minHeight: { lg: 0 },
+            overflowY: { lg: "auto" },
+          }}
+        >
+          <Typography variant="h6" component="h2" sx={{ mb: 1 }}>
+            {t("replay.metrics.heading")}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            {t("replay.metrics.note")}
+          </Typography>
+          <MetricsPanel
+            metricsA={metrics.a}
+            metricsB={metrics.b}
+            nameA={playerA.name}
+            nameB={playerB.name}
+          />
+      <Box data-testid="pivot-coords" sx={{ mt: 3 }}>
+        {/* 支点座標は指標サイドバー側に置き、ステージ側は Canvas＋操作に集中させる */}
+        <Stack
+          direction="row"
+          spacing={1.5}
+          sx={{ alignItems: "baseline", flexWrap: "wrap" }}
+        >
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {t("replay.compare.pivotTitle")}
+          </Typography>
+        </Stack>
         <Box
           sx={{
             display: "grid",
@@ -380,8 +548,8 @@ export const ComparisonView = ({
               xs: "minmax(0, 1fr)",
               sm: "minmax(0, 1fr) minmax(0, 1fr)",
             },
-            gap: 1,
-            mt: 1,
+            gap: 0.75,
+            mt: 0.75,
           }}
         >
           {(["A", "B"] as const).flatMap((player) =>
@@ -397,8 +565,8 @@ export const ComparisonView = ({
                     borderLeft: `3px solid ${
                       hand === "left" ? colors.left : colors.right
                     }`,
-                    px: 1.5,
-                    py: 1,
+                    px: 1.25,
+                    py: 0.75,
                     opacity: player === "A" ? 1 : 0.75,
                   }}
                 >
@@ -441,115 +609,6 @@ export const ComparisonView = ({
           {t("replay.compare.pivotNote")}
         </Typography>
       </Box>
-
-      <Box sx={{ mt: 2 }}>
-        <TimelineSeekbar
-          duration={duration}
-          time={time}
-          range={range}
-          notesA={replayA.notes}
-          notesB={replayB.notes}
-          onSeek={seek}
-          onRangeChange={changeRange}
-          ariaLabel={t("replay.compare.seekbarLabel")}
-        />
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-          {t("replay.compare.timelineNote")}
-        </Typography>
-      </Box>
-
-      <Stack
-        direction="row"
-        spacing={1.5}
-        sx={{ alignItems: "center", flexWrap: "wrap", mt: 1.5, gap: 1 }}
-      >
-        <Button
-          variant="contained"
-          onClick={togglePlaying}
-        >
-          {playing ? t("replay.compare.pause") : t("replay.compare.play")}
-        </Button>
-        <ButtonGroup
-          variant="outlined"
-          aria-label={t("replay.compare.speed")}
-        >
-          {SPEEDS.map((candidate) => (
-            <Button
-              key={candidate}
-              aria-pressed={speed === candidate}
-              variant={speed === candidate ? "contained" : "outlined"}
-              onClick={() => setSpeed(candidate)}
-            >
-              {candidate}x
-            </Button>
-          ))}
-        </ButtonGroup>
-        <Typography variant="body2" data-testid="playback-time">
-          {formatTime(time)} / {formatTime(duration)}
-        </Typography>
-      </Stack>
-
-      <Stack
-        direction="row"
-        spacing={1.5}
-        sx={{ alignItems: "center", flexWrap: "wrap", mt: 1, gap: 1 }}
-      >
-        <Typography variant="body2" data-testid="selected-range">
-          {t("replay.compare.range", {
-            start: formatTime(range.start),
-            end: formatTime(range.end),
-          })}
-        </Typography>
-        <Button
-          size="small"
-          variant="outlined"
-          onClick={markRangeStart}
-        >
-          {t("replay.compare.setRangeStart")}
-        </Button>
-        <Button
-          size="small"
-          variant="outlined"
-          onClick={markRangeEnd}
-        >
-          {t("replay.compare.setRangeEnd")}
-        </Button>
-        <Button
-          size="small"
-          variant="outlined"
-          onClick={resetRange}
-        >
-          {t("replay.compare.resetRange")}
-        </Button>
-      </Stack>
-
-        </Box>
-
-        <Box
-          component="aside"
-          sx={{
-            minWidth: 0,
-            border: (muiTheme) => `1px solid ${muiTheme.palette.divider}`,
-            px: { xs: 1.5, sm: 2.5 },
-            py: 2.5,
-            position: { lg: "sticky" },
-            top: { lg: 16 },
-            maxHeight: { lg: "calc(100vh - 32px)" },
-            overflowY: { lg: "auto" },
-          }}
-        >
-          <Typography variant="h6" component="h2" sx={{ mb: 1 }}>
-            {t("replay.metrics.heading")}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {t("replay.metrics.note")}
-          </Typography>
-          <MetricsPanel
-            metricsA={metrics.a}
-            metricsB={metrics.b}
-            nameA={playerA.name}
-            nameB={playerB.name}
-          />
         </Box>
       </Box>
     </Box>

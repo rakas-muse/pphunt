@@ -612,7 +612,10 @@ export const SaberCanvas = ({
         // モバイルは 4:3、ワイド画面ではビューポート高に合わせて
         // ステージを大きく取る（横長レターボックス化の防止）
         aspectRatio: { xs: "4 / 3", lg: "auto" },
-        height: { lg: "min(66vh, 700px)" },
+        // ワイド画面では比較ビューの残り高さにフィットさせ、
+        // Canvas 全体がスクロールなしで見えるようにする
+        flex: { lg: 1 },
+        minHeight: { lg: 240 },
         maxHeight: { xs: 520, lg: "none" },
         border: `1px solid ${theme.palette.divider}`,
         bgcolor: "background.paper",
