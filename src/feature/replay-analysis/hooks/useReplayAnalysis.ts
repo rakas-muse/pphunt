@@ -57,6 +57,14 @@ export interface AnalysisResult {
   scoreB: PlayerScoreInfo;
 }
 
+/**
+ * 対象の特性は SoloStandard のみ（みんなが遊ぶのはこれが前提）。
+ * 特性切替UIは持たず、SoloStandard 配下の難易度だけを選ぶ。
+ * URL の mode= は既存共有URLとの互換のため読み書きを続けるが、
+ * SoloStandard 以外が指定されていても無視して SoloStandard で扱う。
+ */
+export const REPLAY_GAME_MODE = "SoloStandard";
+
 const scoreKey = (
   player: ReplayPlayer | null,
   hash: string | null,
@@ -105,9 +113,11 @@ export interface ReplayAnalysisInterface {
   hashResolveFailed: boolean;
   mapStatus: "idle" | "loading" | "ready" | "notFound" | "failed";
   mapInfo: MapInfo | null;
-  modes: string[];
   mode: string | null;
-  difficultiesInMode: DifficultyOption[];
+  /** SoloStandard 配下の難易度候補（昇順）。 */
+  difficulties: DifficultyOption[];
+  /** 譜面はあるが SoloStandard が無い（選択不可を明示する）。 */
+  noSoloStandard: boolean;
   difficulty: number | null;
   leaderboardEntries: LeaderboardEntry[];
   leaderboardStatus: "idle" | "loading" | "ready" | "failed";
@@ -127,7 +137,6 @@ export interface ReplayAnalysisInterface {
   selectPlayerAManually: (player: ReplayPlayer | null) => void;
   selectPlayerBManually: (player: ReplayPlayer | null) => void;
   changeHashInputManually: (value: string) => void;
-  selectMode: (candidate: string) => void;
   selectDifficulty: (candidate: number) => void;
   changeScope: (nextScope: string | null) => void;
   retryHashResolution: () => void;
@@ -203,7 +212,6 @@ export const useReplayAnalysis = (): ReplayAnalysisInterface => {
   } | null>(null);
   const [selection, setSelection] = useState<{
     hash: string;
-    mode: string;
     difficulty: number;
   } | null>(null);
   const difficulties =
@@ -216,16 +224,16 @@ export const useReplayAnalysis = (): ReplayAnalysisInterface => {
       : mapData && mapData.hash === hash
         ? mapData.status
         : "loading";
-  const mode = selection && selection.hash === hash ? selection.mode : null;
+  const mode =
+    selection && selection.hash === hash ? REPLAY_GAME_MODE : null;
   const difficulty =
     selection && selection.hash === hash ? selection.difficulty : null;
-  /** URL 復元で指定された mode/diff。難易度一覧取得後に一度だけ適用する。 */
+  /** URL 復元で指定された diff。難易度一覧取得後に一度だけ適用する。 */
   const pendingSelectionRef = useRef<{
-    mode: string | null;
     difficulty: number | null;
     /** 復元時の hash 入力。入力が変わっていたら適用しない。 */
     forInput: string | null;
-  }>({ mode: null, difficulty: null, forInput: null });
+  }>({ difficulty: null, forInput: null });
 
   // 国別フィルタの手動選択。プレイヤーAが変わると無効になり、
   // 既定（Aの国）に戻る
@@ -321,8 +329,8 @@ export const useReplayAnalysis = (): ReplayAnalysisInterface => {
     const bId = params.get("b");
     const hashParam = params.get("hash");
     const diffParam = params.get("diff");
+    // mode= は互換のため読むが値は使わない（SoloStandard 前提）
     pendingSelectionRef.current = {
-      mode: params.get("mode"),
       difficulty: diffParam ? Number(diffParam) : null,
       forInput: hashParam,
     };
@@ -476,40 +484,40 @@ export const useReplayAnalysis = (): ReplayAnalysisInterface => {
     fetchDifficulties(hash)
       .then((options) => {
         if (cancelled) return;
-        // null は 404（譜面が ScoreSaber に無い）。空配列も同様に扱う
-        if (options === null || options.length === 0) {
+        // null は 404（譜面が ScoreSaber に無い）
+        if (options === null) {
           setMapData({ hash, status: "notFound", options: [] });
           return;
         }
+        // 空配列（全行が不正で除外された等）も、SoloStandard が無い
+        // 譜面と同じ「選択不可」警告に寄せる（下の diffs 空判定へ）
         setMapData({ hash, status: "ready", options });
-        const modes = [...new Set(options.map((option) => option.gameMode))];
         const pending = pendingSelectionRef.current;
-        // 復元後に hash 入力が変わっていたら、復元指定の mode/diff は
+        // 復元後に hash 入力が変わっていたら、復元指定の diff は
         // 別の譜面への指定なので適用しない
         const pendingApplies =
           pending.forInput !== null &&
           pending.forInput === hashInputRef.current;
-        const nextMode =
-          pendingApplies && pending.mode && modes.includes(pending.mode)
-            ? pending.mode
-            : modes.includes("SoloStandard")
-              ? "SoloStandard"
-              : modes[0];
-        const diffsInMode = options
-          .filter((option) => option.gameMode === nextMode)
+        const diffs = options
+          .filter((option) => option.gameMode === REPLAY_GAME_MODE)
           .map((option) => option.difficulty);
-        const nextDifficulty =
-          pendingApplies &&
-          pending.difficulty !== null &&
-          diffsInMode.includes(pending.difficulty)
-            ? pending.difficulty
-            : Math.max(...diffsInMode);
         pendingSelectionRef.current = {
-          mode: null,
           difficulty: null,
           forInput: null,
         };
-        setSelection({ hash, mode: nextMode, difficulty: nextDifficulty });
+        if (diffs.length === 0) {
+          // SoloStandard が無い譜面は別特性へ黙ってフォールバックせず、
+          // 選択不可として明示する（noSoloStandard）
+          setSelection(null);
+          return;
+        }
+        const nextDifficulty =
+          pendingApplies &&
+          pending.difficulty !== null &&
+          diffs.includes(pending.difficulty)
+            ? pending.difficulty
+            : Math.max(...diffs);
+        setSelection({ hash, difficulty: nextDifficulty });
       })
       .catch(() => {
         if (!cancelled) {
@@ -521,17 +529,15 @@ export const useReplayAnalysis = (): ReplayAnalysisInterface => {
     };
   }, [hash, mapRetry]);
 
-  const modes = useMemo(
-    () => [...new Set(difficulties.map((option) => option.gameMode))],
-    [difficulties],
-  );
-  const difficultiesInMode = useMemo(
+  const soloDifficulties = useMemo(
     () =>
       difficulties
-        .filter((option) => option.gameMode === mode)
+        .filter((option) => option.gameMode === REPLAY_GAME_MODE)
         .sort((a, b) => a.difficulty - b.difficulty),
-    [difficulties, mode],
+    [difficulties],
   );
+  const noSoloStandard =
+    mapStatus === "ready" && soloDifficulties.length === 0;
 
   // リーダーボード上位者（全体は国候補の算出にも使う）
   const leaderboardKey =
@@ -780,24 +786,9 @@ export const useReplayAnalysis = (): ReplayAnalysisInterface => {
   }, [result]);
 
   // 描画側の操作を意味のある単位で公開する（状態の setter は外に出さない）
-  const selectMode = (candidate: string) => {
-    if (!hash) return;
-    const diffs = difficulties
-      .filter((option) => option.gameMode === candidate)
-      .map((option) => option.difficulty);
-    setSelection({
-      hash,
-      mode: candidate,
-      difficulty:
-        difficulty !== null && diffs.includes(difficulty)
-          ? difficulty
-          : Math.max(...diffs),
-    });
-  };
-
   const selectDifficulty = (candidate: number) => {
-    if (hash && mode) {
-      setSelection({ hash, mode, difficulty: candidate });
+    if (hash) {
+      setSelection({ hash, difficulty: candidate });
     }
   };
 
@@ -844,9 +835,9 @@ export const useReplayAnalysis = (): ReplayAnalysisInterface => {
     hashResolveFailed,
     mapStatus,
     mapInfo,
-    modes,
     mode,
-    difficultiesInMode,
+    difficulties: soloDifficulties,
+    noSoloStandard,
     difficulty,
     leaderboardEntries,
     leaderboardStatus,
@@ -865,7 +856,6 @@ export const useReplayAnalysis = (): ReplayAnalysisInterface => {
     selectPlayerAManually,
     selectPlayerBManually,
     changeHashInputManually,
-    selectMode,
     selectDifficulty,
     changeScope,
     retryHashResolution,
