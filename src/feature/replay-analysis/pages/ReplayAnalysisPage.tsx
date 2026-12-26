@@ -59,9 +59,9 @@ export const ReplayAnalysisPage = () => {
     hashResolveFailed,
     mapStatus,
     mapInfo,
-    modes,
     mode,
-    difficultiesInMode,
+    difficulties,
+    noSoloStandard,
     difficulty,
     leaderboardEntries,
     leaderboardStatus,
@@ -80,7 +80,6 @@ export const ReplayAnalysisPage = () => {
     selectPlayerAManually,
     selectPlayerBManually,
     changeHashInputManually,
-    selectMode,
     selectDifficulty,
     changeScope,
     retryHashResolution,
@@ -383,26 +382,10 @@ export const ReplayAnalysisPage = () => {
               <Typography variant="subtitle1" component="h2" sx={{ mb: 1 }}>
                 {t("replay.form.difficultyHeading")}
               </Typography>
-              {modes.length > 1 ? (
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  sx={{ flexWrap: "wrap", gap: 1, mb: 1.5 }}
-                  role="group"
-                  aria-label={t("replay.form.modeLabel")}
-                >
-                  {modes.map((candidate) => (
-                    <Button
-                      key={candidate}
-                      size="small"
-                      variant={mode === candidate ? "contained" : "outlined"}
-                      aria-pressed={mode === candidate}
-                      onClick={() => selectMode(candidate)}
-                    >
-                      {candidate}
-                    </Button>
-                  ))}
-                </Stack>
+              {noSoloStandard ? (
+                <Alert severity="warning" sx={{ mb: 1.5 }}>
+                  {t("replay.form.noSoloStandard")}
+                </Alert>
               ) : null}
               <Stack
                 direction="row"
@@ -411,7 +394,7 @@ export const ReplayAnalysisPage = () => {
                 role="group"
                 aria-label={t("replay.form.difficultyLabel")}
               >
-                {difficultiesInMode.map((option) => (
+                {difficulties.map((option) => (
                   <Button
                     key={option.id}
                     size="small"
